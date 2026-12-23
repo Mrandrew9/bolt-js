@@ -123,7 +123,21 @@ import { App, AwsLambdaReceiver } from '@slack/bolt';
 
 :::warning
 
-If implementing authentication with OAuth, you must use the [`ExpressReceiver`](https://github.com/slackapi/bolt-js/blob/main/src/receivers/ExpressReceiver.ts). Please note that when using `ExpressReceiver`, the `processBeforeResponse: true` property is required during initialization to avoid latency issues.
+When using a custom `ExpressReceiver` for an OAuth flow on AWS Lambda, set `processBeforeResponse: true` in the receiver constructor, not in the `App` constructor.
+
+For example, when configuring the receiver:
+
+```javascript
+import { ExpressReceiver } from '@slack/bolt';
+
+const receiver = new ExpressReceiver({
+  signingSecret: process.env.SLACK_SIGNING_SECRET,
+  processBeforeResponse: true,
+  // Include your existing OAuth configuration.
+});
+```
+
+This defers the HTTP acknowledgement until event processing completes, helping prevent premature suspension of the Lambda invocation. `AwsLambdaReceiver` does not require this option.
 
 :::
 
@@ -140,13 +154,9 @@ const app = new App({
   token: process.env.SLACK_BOT_TOKEN,
   receiver: awsLambdaReceiver,
 
-  // When using the AwsLambdaReceiver, processBeforeResponse can be omitted.
-  // If you use other Receivers, such as ExpressReceiver for OAuth flow support
-  // then processBeforeResponse: true is required. This option will defer sending back
-  // the acknowledgement until after your handler has run to ensure your handler
-  // isn't terminated early by responding to the HTTP request that triggered it.
-
-  // receiver.processBeforeResponse: true
+  // AwsLambdaReceiver handles responses after event processing.
+  // For a custom ExpressReceiver, set processBeforeResponse: true
+  // in the receiver constructor instead.
 });
 ```
 
